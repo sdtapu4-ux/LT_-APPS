@@ -1,0 +1,216 @@
+{
+  "entities": {
+    "AppItem": {
+      "title": "AppItem",
+      "description": "An Android application published on LT APPS.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "slug": { "type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[a-z0-9-]+$" },
+        "packageName": { "type": "string", "maxLength": 150 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "categoryId": { "type": "string", "maxLength": 128 },
+        "shortDescription": { "type": "string", "maxLength": 200 },
+        "fullDescription": { "type": "string", "maxLength": 4000 },
+        "summary": { "type": "string", "maxLength": 400 },
+        "clientOutcome": { "type": "string", "maxLength": 140 },
+        "liveUrl": { "type": "string", "maxLength": 300 },
+        "imageKey": { "type": "string", "enum": ["analytics", "commerce", "workflow", "studio", "obsidian", "preview_one", "preview_two"] },
+        "iconUrl": { "type": "string", "maxLength": 300 },
+        "coverUrl": { "type": "string", "maxLength": 300 },
+        "screenshots": { "type": "array", "description": "Up to 10 screenshot URLs" },
+        "screenshotAlts": { "type": "array", "description": "Matching alt text entries" },
+        "currentVersionName": { "type": "string", "maxLength": 40 },
+        "currentVersionCode": { "type": "number" },
+        "activeVersionId": { "type": "string", "maxLength": 128 },
+        "apkStorageId": { "type": "string", "maxLength": 128 },
+        "apkFileName": { "type": "string", "maxLength": 160 },
+        "apkSizeBytes": { "type": "number" },
+        "apkSha256": { "type": "string", "maxLength": 128 },
+        "apkVerifiedZip": { "type": "boolean" },
+        "minAndroidVersion": { "type": "string", "maxLength": 40 },
+        "targetAndroidVersion": { "type": "string", "maxLength": 40 },
+        "whatsNew": { "type": "string", "maxLength": 2000 },
+        "keyFeatures": { "type": "array", "description": "Up to 12 feature bullets" },
+        "permissionsInfo": { "type": "array", "description": "Up to 20 Android permissions" },
+        "releaseNotes": { "type": "string", "maxLength": 2000 },
+        "showPreviousVersions": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["published", "draft", "archived", "scheduled"] },
+        "featured": { "type": "boolean" },
+        "releaseYear": { "type": "number" },
+        "publishedAt": { "type": "string", "format": "date-time" },
+        "scheduledPublishAt": { "type": "string", "format": "date-time" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "slug", "category", "status", "featured", "ownerId", "createdAt", "updatedAt"]
+    },
+    "AppVersion": {
+      "title": "AppVersion",
+      "description": "Immutable release history entry for an LT APPS Android package.",
+      "type": "object",
+      "properties": {
+        "appId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "versionName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "versionCode": { "type": "number" },
+        "minAndroidVersion": { "type": "string", "maxLength": 40 },
+        "targetAndroidVersion": { "type": "string", "maxLength": 40 },
+        "releaseNotes": { "type": "string", "maxLength": 2000 },
+        "whatsNew": { "type": "string", "maxLength": 2000 },
+        "apkStorageId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "apkFileName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "apkSizeBytes": { "type": "number" },
+        "apkSha256": { "type": "string", "minLength": 16, "maxLength": 128 },
+        "apkVerifiedZip": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["draft", "active", "archived", "disabled"] },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "publishedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "appId", "versionName", "versionCode", "apkStorageId", "apkFileName",
+        "apkSizeBytes", "apkSha256", "apkVerifiedZip", "status", "ownerId", "createdAt", "updatedAt"
+      ]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Dynamic Android application category.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "slug": { "type": "string", "minLength": 2, "maxLength": 60, "pattern": "^[a-z0-9-]+$" },
+        "iconKey": { "type": "string", "maxLength": 40 },
+        "sortOrder": { "type": "number" },
+        "enabled": { "type": "boolean" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "slug", "iconKey", "sortOrder", "enabled", "ownerId", "createdAt", "updatedAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Public announcement banner managed by the owner.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "message": { "type": "string", "minLength": 5, "maxLength": 400 },
+        "priority": { "type": "string", "enum": ["normal", "high"] },
+        "status": { "type": "string", "enum": ["published", "draft"] },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "message", "priority", "status", "ownerId", "createdAt", "updatedAt"]
+    },
+    "AdminActivity": {
+      "title": "AdminActivity",
+      "description": "Immutable owner administrative activity audit log.",
+      "type": "object",
+      "properties": {
+        "action": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "targetType": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "summary": { "type": "string", "minLength": 3, "maxLength": 300 },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorEmail": { "type": "string", "format": "email", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["action", "targetType", "targetId", "summary", "actorUid", "actorEmail", "createdAt"]
+    },
+    "Inquiry": {
+      "title": "Inquiry",
+      "description": "Contact inquiry submitted by public visitors.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "company": { "type": "string", "maxLength": 120 },
+        "subject": { "type": "string", "maxLength": 160 },
+        "projectType": { "type": "string", "maxLength": 80 },
+        "message": { "type": "string", "minLength": 10, "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["new", "reviewed", "archived"] },
+        "adminNote": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "email", "message", "status", "createdAt", "updatedAt"]
+    },
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Owner administrator registry record.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "role": { "type": "string", "enum": ["admin"] },
+        "addedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "displayName", "role", "addedBy", "createdAt"]
+    },
+    "SiteConfig": {
+      "title": "SiteConfig",
+      "description": "CMS configuration for public LT APPS pages, SEO, and legal policies.",
+      "type": "object",
+      "properties": {
+        "heroHeadline": { "type": "string", "minLength": 6, "maxLength": 140 },
+        "heroSubheadline": { "type": "string", "minLength": 12, "maxLength": 360 },
+        "primaryCtaLabel": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "contactEmail": { "type": "string", "format": "email", "maxLength": 160 },
+        "aboutVision": { "type": "string", "maxLength": 1500 },
+        "aboutMission": { "type": "string", "maxLength": 1500 },
+        "aboutPhilosophy": { "type": "string", "maxLength": 1500 },
+        "footerText": { "type": "string", "maxLength": 240 },
+        "maintenanceNotice": { "type": "string", "maxLength": 300 },
+        "seoTitle": { "type": "string", "maxLength": 100 },
+        "seoDescription": { "type": "string", "maxLength": 200 },
+        "githubUrl": { "type": "string", "maxLength": 300 },
+        "xUrl": { "type": "string", "maxLength": 300 },
+        "websiteUrl": { "type": "string", "maxLength": 300 },
+        "privacyPolicy": { "type": "string", "maxLength": 8000 },
+        "termsOfService": { "type": "string", "maxLength": 8000 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["heroHeadline", "heroSubheadline", "primaryCtaLabel", "contactEmail", "updatedBy", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/apps/{appId}": {
+      "schema": { "$ref": "#/entities/AppItem" },
+      "description": "Android apps catalog; public reads restricted to published records, owner-only writes."
+    },
+    "/app_versions/{versionId}": {
+      "schema": { "$ref": "#/entities/AppVersion" },
+      "description": "Release version history and APK references; owner-only writes."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Dynamic app categories; public reads for enabled categories, owner-only writes."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Public announcements; published visible publicly, owner-only writes."
+    },
+    "/admin_activity/{logId}": {
+      "schema": { "$ref": "#/entities/AdminActivity" },
+      "description": "Immutable owner audit log."
+    },
+    "/inquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/Inquiry" },
+      "description": "Public contact submissions; owner-only read/triage/delete."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminMember" },
+      "description": "Owner-only registry records."
+    },
+    "/site_config/{configId}": {
+      "schema": { "$ref": "#/entities/SiteConfig" },
+      "description": "Public CMS settings and policies."
+    }
+  }
+}

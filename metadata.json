@@ -1,0 +1,6 @@
+{
+  "name": "LT APPS",
+  "description": "LT APPS full-stack web studio, application catalog, and integrated secure admin dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,426 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Primitive Helpers
+    // =========================================================================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+
+    // Strict Owner-Only Publishing Gate (verified Google identity only)
+    function isOwnerAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'sdtapu95@gmail.com';
+    }
+
+    function isValidEmail(val) {
+      return val is string && val.size() >= 5 && val.size() <= 160 && val.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+    }
+
+    function isValidExternalHttpUrl(val) {
+      return val is string && val.size() <= 300 && (
+        val == '' ||
+        val.matches('^https://.*$') ||
+        val.matches('^http://.*$')
+      );
+    }
+
+    function isValidOptionalUrl(val) {
+      return val is string && val.size() <= 300 && (
+        val == '' ||
+        val.matches('^https://.*$') ||
+        val.matches('^http://.*$') ||
+        val.matches('^/api/media/[a-zA-Z0-9_-]+\\.(png|jpg|jpeg|webp)$') ||
+        val.matches('^/src/assets/images/[a-zA-Z0-9_-]+\\.jpg$')
+      );
+    }
+
+    function isValidStringArray(arr, maxLen) {
+      return arr is list
+        && arr.size() <= maxLen
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 400))
+        && (arr.size() < 2 || (arr[1] is string && arr[1].size() <= 400));
+    }
+
+    // =========================================================================
+    // Entity Validation Blueprints
+    // =========================================================================
+    function isValidAppItem(data) {
+      return data.keys().hasAll([
+        'title', 'slug', 'category', 'status', 'featured', 'ownerId', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'title', 'slug', 'packageName', 'category', 'categoryId',
+        'shortDescription', 'fullDescription', 'summary', 'clientOutcome',
+        'liveUrl', 'imageKey', 'iconUrl', 'coverUrl', 'screenshots', 'screenshotAlts',
+        'currentVersionName', 'currentVersionCode', 'activeVersionId',
+        'apkStorageId', 'apkFileName', 'apkSizeBytes', 'apkSha256', 'apkVerifiedZip',
+        'minAndroidVersion', 'targetAndroidVersion', 'whatsNew',
+        'keyFeatures', 'permissionsInfo', 'releaseNotes', 'showPreviousVersions',
+        'status', 'featured', 'releaseYear', 'publishedAt', 'scheduledPublishAt',
+        'ownerId', 'createdAt', 'updatedAt'
+      ])
+      && data.title is string && data.title.size() >= 2 && data.title.size() <= 100
+      && data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 80 && data.slug.matches('^[a-z0-9-]+$')
+      && data.category is string && data.category.size() >= 2 && data.category.size() <= 60
+      && (!('packageName' in data) || (data.packageName is string && data.packageName.size() <= 150))
+      && (!('categoryId' in data) || (data.categoryId is string && data.categoryId.size() <= 128))
+      && (!('shortDescription' in data) || (data.shortDescription is string && data.shortDescription.size() <= 200))
+      && (!('fullDescription' in data) || (data.fullDescription is string && data.fullDescription.size() <= 4000))
+      && (!('summary' in data) || (data.summary is string && data.summary.size() <= 400))
+      && (!('clientOutcome' in data) || (data.clientOutcome is string && data.clientOutcome.size() <= 140))
+      && (!('liveUrl' in data) || isValidOptionalUrl(data.liveUrl))
+      && (!('imageKey' in data) || data.imageKey in ['analytics', 'commerce', 'workflow', 'studio', 'obsidian', 'preview_one', 'preview_two'])
+      && (!('iconUrl' in data) || isValidOptionalUrl(data.iconUrl))
+      && (!('coverUrl' in data) || isValidOptionalUrl(data.coverUrl))
+      && (!('screenshots' in data) || isValidStringArray(data.screenshots, 10))
+      && (!('screenshotAlts' in data) || isValidStringArray(data.screenshotAlts, 10))
+      && (!('currentVersionName' in data) || (data.currentVersionName is string && data.currentVersionName.size() <= 40))
+      && (!('currentVersionCode' in data) || (data.currentVersionCode is number && data.currentVersionCode >= 0 && data.currentVersionCode <= 2147483647))
+      && (!('activeVersionId' in data) || (data.activeVersionId is string && data.activeVersionId.size() <= 128))
+      && (!('apkStorageId' in data) || (data.apkStorageId is string && data.apkStorageId.size() <= 128))
+      && (!('apkFileName' in data) || (data.apkFileName is string && data.apkFileName.size() <= 160))
+      && (!('apkSizeBytes' in data) || (data.apkSizeBytes is number && data.apkSizeBytes >= 0 && data.apkSizeBytes <= 160000000))
+      && (!('apkSha256' in data) || (data.apkSha256 is string && data.apkSha256.size() <= 128))
+      && (!('apkVerifiedZip' in data) || data.apkVerifiedZip is bool)
+      && (!('minAndroidVersion' in data) || (data.minAndroidVersion is string && data.minAndroidVersion.size() <= 40))
+      && (!('targetAndroidVersion' in data) || (data.targetAndroidVersion is string && data.targetAndroidVersion.size() <= 40))
+      && (!('whatsNew' in data) || (data.whatsNew is string && data.whatsNew.size() <= 2000))
+      && (!('keyFeatures' in data) || isValidStringArray(data.keyFeatures, 12))
+      && (!('permissionsInfo' in data) || isValidStringArray(data.permissionsInfo, 20))
+      && (!('releaseNotes' in data) || (data.releaseNotes is string && data.releaseNotes.size() <= 2000))
+      && (!('showPreviousVersions' in data) || data.showPreviousVersions is bool)
+      && data.status in ['published', 'draft', 'archived', 'scheduled']
+      && data.featured is bool
+      && (!('releaseYear' in data) || (data.releaseYear is number && data.releaseYear >= 2015 && data.releaseYear <= 2035))
+      && (!('publishedAt' in data) || data.publishedAt == null || data.publishedAt is timestamp)
+      && (!('scheduledPublishAt' in data) || data.scheduledPublishAt == null || data.scheduledPublishAt is timestamp)
+      && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidAppVersion(data) {
+      return data.keys().hasAll([
+        'appId', 'versionName', 'versionCode', 'apkStorageId', 'apkFileName',
+        'apkSizeBytes', 'apkSha256', 'apkVerifiedZip', 'status', 'ownerId', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'appId', 'versionName', 'versionCode', 'minAndroidVersion', 'targetAndroidVersion',
+        'releaseNotes', 'whatsNew', 'apkStorageId', 'apkFileName', 'apkSizeBytes',
+        'apkSha256', 'apkVerifiedZip', 'status', 'ownerId', 'publishedAt', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.appId)
+      && data.versionName is string && data.versionName.size() >= 1 && data.versionName.size() <= 40
+      && data.versionCode is number && data.versionCode >= 1 && data.versionCode <= 2147483647
+      && (!('minAndroidVersion' in data) || (data.minAndroidVersion is string && data.minAndroidVersion.size() <= 40))
+      && (!('targetAndroidVersion' in data) || (data.targetAndroidVersion is string && data.targetAndroidVersion.size() <= 40))
+      && (!('releaseNotes' in data) || (data.releaseNotes is string && data.releaseNotes.size() <= 2000))
+      && (!('whatsNew' in data) || (data.whatsNew is string && data.whatsNew.size() <= 2000))
+      && isValidId(data.apkStorageId)
+      && data.apkFileName is string && data.apkFileName.size() >= 1 && data.apkFileName.size() <= 160
+      && data.apkSizeBytes is number && data.apkSizeBytes > 0 && data.apkSizeBytes <= 160000000
+      && data.apkSha256 is string && data.apkSha256.size() >= 16 && data.apkSha256.size() <= 128
+      && data.apkVerifiedZip is bool
+      && data.status in ['draft', 'active', 'archived', 'disabled']
+      && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+      && (!('publishedAt' in data) || data.publishedAt == null || data.publishedAt is timestamp)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasAll([
+        'name', 'slug', 'iconKey', 'sortOrder', 'enabled', 'ownerId', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'name', 'slug', 'iconKey', 'sortOrder', 'enabled', 'ownerId', 'createdAt', 'updatedAt'
+      ])
+      && data.name is string && data.name.size() >= 2 && data.name.size() <= 60
+      && data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 60 && data.slug.matches('^[a-z0-9-]+$')
+      && data.iconKey is string && data.iconKey.size() >= 1 && data.iconKey.size() <= 40
+      && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 1000
+      && data.enabled is bool
+      && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll([
+        'title', 'message', 'priority', 'status', 'ownerId', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'title', 'message', 'priority', 'status', 'expiresAt', 'ownerId', 'createdAt', 'updatedAt'
+      ])
+      && data.title is string && data.title.size() >= 3 && data.title.size() <= 120
+      && data.message is string && data.message.size() >= 5 && data.message.size() <= 400
+      && data.priority in ['normal', 'high']
+      && data.status in ['published', 'draft']
+      && (!('expiresAt' in data) || data.expiresAt == null || data.expiresAt is timestamp)
+      && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminActivity(data) {
+      return data.keys().hasAll([
+        'action', 'targetType', 'targetId', 'summary', 'actorUid', 'actorEmail', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'action', 'targetType', 'targetId', 'summary', 'actorUid', 'actorEmail', 'createdAt'
+      ])
+      && data.action is string && data.action.size() >= 2 && data.action.size() <= 80
+      && data.targetType is string && data.targetType.size() >= 2 && data.targetType.size() <= 40
+      && data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128
+      && data.summary is string && data.summary.size() >= 3 && data.summary.size() <= 300
+      && data.actorUid is string && data.actorUid == request.auth.uid
+      && isValidEmail(data.actorEmail)
+      && data.actorEmail == request.auth.token.email
+      && data.createdAt is timestamp;
+    }
+
+    function isValidInquiry(data) {
+      return data.keys().hasAll([
+        'name', 'email', 'message', 'status', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'name', 'email', 'company', 'subject', 'projectType', 'message', 'status', 'adminNote', 'createdAt', 'updatedAt'
+      ])
+      && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
+      && isValidEmail(data.email)
+      && (!('company' in data) || (data.company is string && data.company.size() <= 120))
+      && (!('subject' in data) || (data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 160))
+      && (!('projectType' in data) || (data.projectType is string && data.projectType.size() <= 80))
+      && data.message is string && data.message.size() >= 10 && data.message.size() <= 2000
+      && data.status in ['new', 'reviewed', 'archived']
+      && (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 500))
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminMember(data) {
+      return data.keys().hasAll(['email', 'displayName', 'role', 'addedBy', 'createdAt'])
+      && data.keys().hasOnly(['email', 'displayName', 'role', 'addedBy', 'createdAt'])
+      && isValidEmail(data.email)
+      && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 100
+      && data.role == 'admin'
+      && data.addedBy is string && data.addedBy.size() >= 1 && data.addedBy.size() <= 128
+      && data.createdAt is timestamp;
+    }
+
+    function isValidSiteConfig(data) {
+      return data.keys().hasAll([
+        'heroHeadline', 'heroSubheadline', 'primaryCtaLabel', 'contactEmail', 'updatedBy', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'heroHeadline', 'heroSubheadline', 'primaryCtaLabel', 'contactEmail',
+        'aboutVision', 'aboutMission', 'aboutPhilosophy', 'footerText',
+        'maintenanceNotice', 'seoTitle', 'seoDescription',
+        'githubUrl', 'xUrl', 'websiteUrl',
+        'privacyPolicy', 'termsOfService', 'updatedBy', 'updatedAt'
+      ])
+      && data.heroHeadline is string && data.heroHeadline.size() >= 6 && data.heroHeadline.size() <= 140
+      && data.heroSubheadline is string && data.heroSubheadline.size() >= 12 && data.heroSubheadline.size() <= 360
+      && data.primaryCtaLabel is string && data.primaryCtaLabel.size() >= 2 && data.primaryCtaLabel.size() <= 40
+      && isValidEmail(data.contactEmail)
+      && (!('aboutVision' in data) || (data.aboutVision is string && data.aboutVision.size() <= 1500))
+      && (!('aboutMission' in data) || (data.aboutMission is string && data.aboutMission.size() <= 1500))
+      && (!('aboutPhilosophy' in data) || (data.aboutPhilosophy is string && data.aboutPhilosophy.size() <= 1500))
+      && (!('footerText' in data) || (data.footerText is string && data.footerText.size() <= 240))
+      && (!('maintenanceNotice' in data) || (data.maintenanceNotice is string && data.maintenanceNotice.size() <= 300))
+      && (!('seoTitle' in data) || (data.seoTitle is string && data.seoTitle.size() <= 100))
+      && (!('seoDescription' in data) || (data.seoDescription is string && data.seoDescription.size() <= 200))
+      && (!('githubUrl' in data) || isValidExternalHttpUrl(data.githubUrl))
+      && (!('xUrl' in data) || isValidExternalHttpUrl(data.xUrl))
+      && (!('websiteUrl' in data) || isValidExternalHttpUrl(data.websiteUrl))
+      && (!('privacyPolicy' in data) || (data.privacyPolicy is string && data.privacyPolicy.size() <= 8000))
+      && (!('termsOfService' in data) || (data.termsOfService is string && data.termsOfService.size() <= 8000))
+      && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
+      && data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection Rules
+    // =========================================================================
+    match /apps/{appId} {
+      allow get: if isValidId(appId) && (existing().status == 'published' || isOwnerAdmin());
+      allow list: if existing().status == 'published' || isOwnerAdmin();
+      allow create: if isOwnerAdmin()
+        && isValidId(appId)
+        && isValidAppItem(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwnerAdmin()
+        && isValidId(appId)
+        && isValidAppItem(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isOwnerAdmin() && isValidId(appId);
+    }
+
+    match /app_versions/{versionId} {
+      allow get: if isValidId(versionId) && (
+        isOwnerAdmin() || (
+          existing().status in ['active', 'archived'] &&
+          get(/databases/$(database)/documents/apps/$(existing().appId)).data.status == 'published'
+        )
+      );
+      allow list: if isOwnerAdmin() || (
+        existing().status in ['active', 'archived'] &&
+        get(/databases/$(database)/documents/apps/$(existing().appId)).data.status == 'published'
+      );
+      allow create: if isOwnerAdmin()
+        && isValidId(versionId)
+        && isValidAppVersion(incoming())
+        && exists(/databases/$(database)/documents/apps/$(incoming().appId))
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwnerAdmin()
+        && isValidId(versionId)
+        && isValidAppVersion(incoming())
+        && incoming().appId == existing().appId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'versionName', 'versionCode', 'minAndroidVersion', 'targetAndroidVersion',
+          'releaseNotes', 'whatsNew', 'status', 'publishedAt', 'updatedAt'
+        ]);
+      allow delete: if isOwnerAdmin() && isValidId(versionId);
+    }
+
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId) && (existing().enabled == true || isOwnerAdmin());
+      allow list: if existing().enabled == true || isOwnerAdmin();
+      allow create: if isOwnerAdmin()
+        && isValidId(categoryId)
+        && isValidCategory(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwnerAdmin()
+        && isValidId(categoryId)
+        && isValidCategory(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'slug', 'iconKey', 'sortOrder', 'enabled', 'updatedAt'
+        ]);
+      allow delete: if isOwnerAdmin() && isValidId(categoryId);
+    }
+
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId) && (existing().status == 'published' || isOwnerAdmin());
+      allow list: if existing().status == 'published' || isOwnerAdmin();
+      allow create: if isOwnerAdmin()
+        && isValidId(announcementId)
+        && isValidAnnouncement(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwnerAdmin()
+        && isValidId(announcementId)
+        && isValidAnnouncement(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'message', 'priority', 'status', 'expiresAt', 'updatedAt'
+        ]);
+      allow delete: if isOwnerAdmin() && isValidId(announcementId);
+    }
+
+    match /admin_activity/{logId} {
+      allow get: if isOwnerAdmin() && isValidId(logId);
+      allow list: if isOwnerAdmin();
+      allow create: if isOwnerAdmin()
+        && isValidId(logId)
+        && isValidAdminActivity(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    match /inquiries/{inquiryId} {
+      allow get: if isOwnerAdmin() && isValidId(inquiryId);
+      allow list: if isOwnerAdmin();
+      allow create: if isValidId(inquiryId)
+        && isValidInquiry(incoming())
+        && incoming().status == 'new'
+        && (!('adminNote' in incoming()) || incoming().adminNote == '')
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwnerAdmin()
+        && isValidId(inquiryId)
+        && isValidInquiry(incoming())
+        && incoming().name == existing().name
+        && incoming().email == existing().email
+        && incoming().message == existing().message
+        && (!('subject' in existing()) || incoming().subject == existing().subject)
+        && (!('company' in existing()) || incoming().company == existing().company)
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt']);
+      allow delete: if isOwnerAdmin() && isValidId(inquiryId);
+    }
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isOwnerAdmin());
+      allow list: if isOwnerAdmin();
+      allow create: if isOwnerAdmin()
+        && isValidId(adminId)
+        && isValidAdminMember(incoming())
+        && incoming().addedBy == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isOwnerAdmin() && isValidId(adminId);
+    }
+
+    match /site_config/{configId} {
+      allow get: if isValidId(configId) && (configId == 'public' || isOwnerAdmin());
+      allow list: if isOwnerAdmin();
+      allow create: if isOwnerAdmin()
+        && configId == 'public'
+        && isValidSiteConfig(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow update: if isOwnerAdmin()
+        && configId == 'public'
+        && isValidSiteConfig(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+  }
+}
